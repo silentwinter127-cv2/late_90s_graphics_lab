@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """
-Silicon Dreams Studio — Late-90s Graphics Lab (v4.1.0)
+Silicon Dreams Studio — Late-90s Graphics Lab (v4.2.0)
 Unifies four late-20th-century 3D graphics traditions inside Blender (3.6 - 5.x+):
 - A. 1997 Bryce 3D / POV-Ray Offline CGI (Whitted Raytracing & Deep Texture Editor)
 - B. 1994-1998 PlayStation 1 Realtime Graphics (GTE Vertex Snapping, Affine UV, 15-bit RGB)
@@ -11,7 +11,7 @@ Unifies four late-20th-century 3D graphics traditions inside Blender (3.6 - 5.x+
 bl_info = {
     "name": "Late-90s Graphics Lab",
     "author": "Silicon Dreams Studio",
-    "version": (4, 1, 0),
+    "version": (4, 2, 0),
     "blender": (4, 0, 0),
     "location": "View3D > Sidebar (N) > Late-90s Lab",
     "description": (

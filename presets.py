@@ -1620,7 +1620,8 @@ RECIPE_FIELDS: Tuple[str, ...] = ('world_preset',
  'ps1_vram_grit',
  'render_filter',
  'render_filter_enabled',
- 'render_filter_strength')
+ 'render_filter_strength',
+ 'render_filter_native_res')
 
 
 def apply_preset_to_props(props: Any, preset_id: str) -> None:

@@ -838,6 +838,15 @@ class SDS_SceneProperties(PropertyGroup):
         subtype="PERCENTAGE",
         update=_on_live_render_filter_changed,
     )
+    render_filter_native_res: BoolProperty(
+        name="原生帧缓冲分辨率 (Native Framebuffer)",
+        description=(
+            "按硬件真实帧缓冲渲染：PS1 320×240、Dreamcast 640×480、PS2 GS 512×448，"
+            "而不是在当前分辨率上模拟。关闭后仅保留色彩/视频机制，分辨率随渲染设置"
+        ),
+        default=True,
+        update=_on_live_render_filter_changed,
+    )
 
 
 

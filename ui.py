@@ -32,7 +32,7 @@ class SDS_PT_main_panel(SDS_SidebarPanelBase, Panel):
 
         header_box = layout.box()
         col = header_box.column(align=True)
-        col.label(text="Late-90s Graphics Lab · v4.1", icon="WORLD")
+        col.label(text="Late-90s Graphics Lab · v4.2", icon="WORLD")
         preset_meta = presets.WORLD_PRESETS.get(props.world_preset, presets.WORLD_PRESETS["CLASSIC_BRYCE"])
         col.label(text=f"当前预设：{preset_meta['name']}", icon="SOLO_ON")
         col.label(text=f"特征：{preset_meta['subtitle']}")
@@ -92,6 +92,12 @@ class SDS_PT_render_filter_panel(SDS_SidebarPanelBase, Panel):
             info.label(text=f"机制：{desc}")
 
         s_col.prop(props, "render_filter_strength", text="滤镜强度", slider=True)
+
+        mech = s_col.column(align=True)
+        mech.scale_y = 0.85
+        mech.label(text=f"硬件机制：{render_filters.mechanism_summary(props)}")
+
+        s_col.prop(props, "render_filter_native_res", text="原生帧缓冲分辨率")
 
         act_row = state_box.row(align=True)
         act_row.scale_y = 1.45

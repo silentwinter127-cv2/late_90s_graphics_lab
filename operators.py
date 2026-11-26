@@ -373,7 +373,7 @@ class SDS_OT_apply_render_filter(Operator):
         props = context.scene.sds_props
         _enable_render_filter(context, props)
         _force_rendered_viewport(context)
-        self.report({"INFO"}, f"已应用渲染滤镜 -> {render_filters.filter_summary(props)}")
+        self.report({"INFO"}, f"已应用渲染滤镜 -> {render_filters.filter_summary(props)} ｜ 机制：{render_filters.mechanism_summary(props)}")
         return {"FINISHED"}
 
 
@@ -408,7 +408,7 @@ class SDS_OT_set_render_filter(Operator):
             return {"FINISHED"}
         _enable_render_filter(context, props, filter_id)
         _force_rendered_viewport(context)
-        self.report({"INFO"}, f"已应用渲染滤镜 -> {render_filters.filter_summary(props)}")
+        self.report({"INFO"}, f"已应用渲染滤镜 -> {render_filters.filter_summary(props)} ｜ 机制：{render_filters.mechanism_summary(props)}")
         return {"FINISHED"}
 
 
@@ -423,7 +423,7 @@ class SDS_OT_cycle_render_filter(Operator):
         nxt = render_filters.next_filter_id(getattr(props, "render_filter", "AUTO_ERA"))
         _enable_render_filter(context, props, nxt)
         _force_rendered_viewport(context)
-        self.report({"INFO"}, f"已应用渲染滤镜 -> {render_filters.filter_summary(props)}")
+        self.report({"INFO"}, f"已应用渲染滤镜 -> {render_filters.filter_summary(props)} ｜ 机制：{render_filters.mechanism_summary(props)}")
         return {"FINISHED"}
 
 
@@ -462,7 +462,7 @@ class SDS_OT_render_filter_preview(Operator):
             bpy.ops.render.render("INVOKE_DEFAULT", use_viewport=True)
         except Exception:
             bpy.ops.render.render(write_still=False)
-        self.report({"INFO"}, f"渲染滤镜预览 -> {render_filters.filter_summary(props)}")
+        self.report({"INFO"}, f"渲染滤镜预览 -> {render_filters.filter_summary(props)} ｜ 机制：{render_filters.mechanism_summary(props)}")
         return {"FINISHED"}
 
 

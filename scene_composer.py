@@ -864,6 +864,15 @@ def apply_render_profile(context: Any, props: Any) -> None:
     scene = context.scene
     _configure_1997_render_engine(scene, props)
 
+    # ----------------------------------------------------------------
+    # 00 — era-accurate *renderer* state (not a post process).
+    # The active render filter drives the real hardware setup: native
+    # framebuffer resolution (320x240 RGB555 for PS1, 512x448 for PS2 GS…),
+    # the hardware sample count (1 spp, no AA), the box reconstruction
+    # filter and the texture sampler state (NEAREST vs trilinear).
+    # ----------------------------------------------------------------
+    render_filters.apply_render_state(context, props)
+
     profile = getattr(props, "render_profile", "RES_640")
     res_map = {
         "RES_320": (320, 240),
@@ -871,10 +880,14 @@ def apply_render_profile(context: Any, props: Any) -> None:
         "RES_1024": (1024, 768),
         "RES_1920": (1920, 1080),
     }
-    rx, ry = res_map.get(profile, (640, 480))
-    scene.render.resolution_x = rx
-    scene.render.resolution_y = ry
-    scene.render.resolution_percentage = 100
+    native_fb = render_filters.is_filter_active(props) and bool(
+        getattr(props, "render_filter_native_res", True)
+    )
+    if not native_fb:
+        rx, ry = res_map.get(profile, (640, 480))
+        scene.render.resolution_x = rx
+        scene.render.resolution_y = ry
+        scene.render.resolution_percentage = 100
 
     try:
         is_ps1_prof = getattr(props, "era_pipeline", "") == "PS1_1998_LSD"
