@@ -13,7 +13,7 @@ each containing its own dedicated Presets and Category-Specific Controls:
 import bpy
 from bpy.types import Panel
 
-from . import presets
+from . import presets, render_filters
 
 
 class SDS_SidebarPanelBase:
@@ -32,7 +32,7 @@ class SDS_PT_main_panel(SDS_SidebarPanelBase, Panel):
 
         header_box = layout.box()
         col = header_box.column(align=True)
-        col.label(text="Late-90s Graphics Lab · v4.0", icon="WORLD")
+        col.label(text="Late-90s Graphics Lab · v4.1", icon="WORLD")
         preset_meta = presets.WORLD_PRESETS.get(props.world_preset, presets.WORLD_PRESETS["CLASSIC_BRYCE"])
         col.label(text=f"当前预设：{preset_meta['name']}", icon="SOLO_ON")
         col.label(text=f"特征：{preset_meta['subtitle']}")
@@ -50,6 +50,76 @@ class SDS_PT_main_panel(SDS_SidebarPanelBase, Panel):
         op_ter.new_seed = False
 
         layout.prop(props, "auto_update_scene", toggle=True)
+
+
+# ===========================================================================
+# ONE-CLICK RENDER FILTERS — 一键年代后处理滤镜
+# ===========================================================================
+class SDS_PT_render_filter_panel(SDS_SidebarPanelBase, Panel):
+    bl_idname = "SDS_PT_render_filter_panel"
+    bl_parent_id = "SDS_PT_main_panel"
+    bl_label = "【渲染滤镜】一键年代后处理"
+
+    #: 面板快捷按钮（不含 NONE，NONE 由 [移除] 按钮承担）
+    QUICK_FILTERS = (
+        "AUTO_ERA",
+        "CRT_1997",
+        "PS1_15BIT",
+        "N64_AA",
+        "DC_VGA",
+        "PS2_GS",
+        "VHS_1999",
+        "BRYCE_FILM",
+        "LSD_ACID",
+        "POV_MONO",
+    )
+
+    def draw(self, context):
+        layout = self.layout
+        props = context.scene.sds_props
+
+        state_box = layout.box()
+        s_col = state_box.column(align=True)
+        s_col.label(text="滤镜状态 (Filter):", icon="NODE_COMPOSITING")
+        s_col.label(text=f"  {render_filters.filter_summary(props)}")
+
+        s_col.prop(props, "render_filter", text="选择滤镜")
+        concrete = render_filters.resolve_filter_id(props.render_filter, props.era_pipeline)
+        desc = render_filters.FILTER_DESCRIPTIONS.get(concrete, "")
+        if desc:
+            info = s_col.column(align=True)
+            info.scale_y = 0.85
+            info.label(text=f"机制：{desc}")
+
+        s_col.prop(props, "render_filter_strength", text="滤镜强度", slider=True)
+
+        act_row = state_box.row(align=True)
+        act_row.scale_y = 1.45
+        act_row.operator("sds.apply_render_filter", text="一键应用渲染滤镜 (Apply)", icon="PLAY")
+
+        sub_row = state_box.row(align=True)
+        sub_row.operator("sds.cycle_render_filter", text="下一个滤镜", icon="FILE_REFRESH")
+        sub_row.operator("sds.clear_render_filter", text="移除滤镜", icon="X")
+
+        render_row = state_box.row(align=True)
+        render_row.scale_y = 1.25
+        render_row.operator("sds.render_filter_preview", text="应用并渲染 (F12)", icon="RENDER_STILL")
+
+        quick_box = layout.box()
+        quick_box.label(text="快速切换年代滤镜 (Quick Apply):", icon="PRESET")
+        grid = quick_box.grid_flow(row_major=True, columns=2, align=True)
+        for filter_id in self.QUICK_FILTERS:
+            op = grid.operator(
+                "sds.set_render_filter",
+                text=render_filters.FILTER_LABELS.get(filter_id, filter_id),
+                depress=(props.render_filter == filter_id),
+            )
+            op.filter_id = filter_id
+
+        tip_col = layout.column(align=True)
+        tip_col.scale_y = 0.8
+        tip_col.label(text="提示：滤镜走合成管线，视口需为 Rendered 着色，", icon="INFO")
+        tip_col.label(text="F12 静帧与动画渲染均会自动生效。")
 
 
 # ===========================================================================
@@ -400,6 +470,7 @@ class SDS_PT_render_recipe_panel(SDS_SidebarPanelBase, Panel):
 
 CLASSES = (
     SDS_PT_main_panel,
+    SDS_PT_render_filter_panel,
     SDS_PT_cat1_bryce_panel,
     SDS_PT_cat2_ps1_lsd_panel,
     SDS_PT_cat3_dreamcast_panel,

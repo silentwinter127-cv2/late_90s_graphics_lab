@@ -9,7 +9,7 @@ from bpy.props import BoolProperty, FloatProperty, StringProperty
 from bpy.types import Operator
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
-from . import presets, terrain, materials, scene_composer
+from . import presets, terrain, materials, scene_composer, render_filters
 
 
 class SDS_OT_generate_scene(Operator):
@@ -313,7 +313,165 @@ class SDS_OT_cycle_clut_palette(Operator):
         return {"FINISHED"}
 
 
+# ---------------------------------------------------------------------------
+# 06 — ONE-CLICK RENDER FILTERS (一键渲染滤镜)
+# ---------------------------------------------------------------------------
+
+
+def _force_rendered_viewport(context) -> bool:
+    """Switches every visible 3D viewport to Rendered shading.
+
+    Rendered shading is the only viewport mode that runs the compositor, so it is
+    what makes a render filter visible without pressing F12.  Failing is fine:
+    headless runs and the background queue simply have no viewport.
+    """
+    screen = getattr(context, "screen", None)
+    if screen is None:
+        screen = getattr(bpy.context, "screen", None)
+    if screen is None:
+        return False
+    changed = False
+    for area in getattr(screen, "areas", []):
+        if area.type != "VIEW_3D":
+            continue
+        for space in getattr(area, "spaces", []):
+            if getattr(space, "type", None) != "VIEW_3D":
+                continue
+            shading = getattr(space, "shading", None)
+            if shading is None or getattr(shading, "type", None) == "RENDERED":
+                continue
+            try:
+                shading.type = "RENDERED"
+                changed = True
+            except Exception:
+                pass
+    return changed
+
+
+def _enable_render_filter(context, props, filter_id=None) -> None:
+    """Writes the filter selection + enable flag in a single guarded batch."""
+    was_updating = bool(getattr(props, "is_applying_preset", False))
+    props.is_applying_preset = True
+    try:
+        if filter_id:
+            props.render_filter = filter_id
+        if getattr(props, "render_filter", "NONE") == "NONE":
+            props.render_filter = "AUTO_ERA"
+        props.render_filter_enabled = True
+    finally:
+        props.is_applying_preset = was_updating
+    scene_composer.apply_render_profile(context, props)
+
+
+class SDS_OT_apply_render_filter(Operator):
+    bl_idname = "sds.apply_render_filter"
+    bl_label = "Apply Render Filter · 一键应用渲染滤镜"
+    bl_description = "把当前选中的年代渲染滤镜一键追加到合成管线：视口、F12 静帧与动画渲染同时生效"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        props = context.scene.sds_props
+        _enable_render_filter(context, props)
+        _force_rendered_viewport(context)
+        self.report({"INFO"}, f"已应用渲染滤镜 -> {render_filters.filter_summary(props)}")
+        return {"FINISHED"}
+
+
+class SDS_OT_set_render_filter(Operator):
+    bl_idname = "sds.set_render_filter"
+    bl_label = "Set Render Filter · 指定渲染滤镜"
+    bl_description = "直接切换到指定的年代渲染滤镜并立即应用"
+    bl_options = {"REGISTER", "UNDO"}
+
+    filter_id: StringProperty(
+        name="滤镜 ID (Filter ID)",
+        default="AUTO_ERA",
+        description="render_filters.FILTER_ITEMS 中的滤镜标识",
+    )
+
+    def execute(self, context):
+        props = context.scene.sds_props
+        filter_id = self.filter_id
+        if filter_id not in render_filters.FILTER_LABELS:
+            self.report({"ERROR"}, f"未知渲染滤镜: {filter_id}")
+            return {"CANCELLED"}
+        if filter_id == "NONE":
+            props.render_filter_enabled = False
+            was_updating = bool(getattr(props, "is_applying_preset", False))
+            props.is_applying_preset = True
+            try:
+                props.render_filter = "NONE"
+            finally:
+                props.is_applying_preset = was_updating
+            scene_composer.apply_render_profile(context, props)
+            self.report({"INFO"}, "已移除渲染滤镜")
+            return {"FINISHED"}
+        _enable_render_filter(context, props, filter_id)
+        _force_rendered_viewport(context)
+        self.report({"INFO"}, f"已应用渲染滤镜 -> {render_filters.filter_summary(props)}")
+        return {"FINISHED"}
+
+
+class SDS_OT_cycle_render_filter(Operator):
+    bl_idname = "sds.cycle_render_filter"
+    bl_label = "Cycle Render Filter · 轮换渲染滤镜"
+    bl_description = "按滤镜库顺序切换到下一个年代渲染滤镜并立即应用"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        props = context.scene.sds_props
+        nxt = render_filters.next_filter_id(getattr(props, "render_filter", "AUTO_ERA"))
+        _enable_render_filter(context, props, nxt)
+        _force_rendered_viewport(context)
+        self.report({"INFO"}, f"已应用渲染滤镜 -> {render_filters.filter_summary(props)}")
+        return {"FINISHED"}
+
+
+class SDS_OT_clear_render_filter(Operator):
+    bl_idname = "sds.clear_render_filter"
+    bl_label = "Clear Render Filter · 移除渲染滤镜"
+    bl_description = "一键关闭并移除渲染滤镜，合成管线恢复为原始年代调色"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        props = context.scene.sds_props
+        was_updating = bool(getattr(props, "is_applying_preset", False))
+        props.is_applying_preset = True
+        try:
+            props.render_filter_enabled = False
+        finally:
+            props.is_applying_preset = was_updating
+        scene_composer.apply_render_profile(context, props)
+        self.report({"INFO"}, "已移除渲染滤镜，恢复原始年代调色管线")
+        return {"FINISHED"}
+
+
+class SDS_OT_render_filter_preview(Operator):
+    bl_idname = "sds.render_filter_preview"
+    bl_label = "Apply & Render · 应用滤镜并渲染"
+    bl_description = "一键应用当前渲染滤镜，随后按当前分辨率打开 F12 渲染预览"
+    bl_options = {"REGISTER", "UNDO"}
+
+    def execute(self, context):
+        props = context.scene.sds_props
+        _enable_render_filter(context, props)
+        if context.scene.camera is None:
+            col = scene_composer.ensure_sds_collection(context)
+            scene_composer.setup_camera_framing(context, props, col)
+        try:
+            bpy.ops.render.render("INVOKE_DEFAULT", use_viewport=True)
+        except Exception:
+            bpy.ops.render.render(write_still=False)
+        self.report({"INFO"}, f"渲染滤镜预览 -> {render_filters.filter_summary(props)}")
+        return {"FINISHED"}
+
+
 CLASSES = (
+    SDS_OT_apply_render_filter,
+    SDS_OT_set_render_filter,
+    SDS_OT_cycle_render_filter,
+    SDS_OT_clear_render_filter,
+    SDS_OT_render_filter_preview,
     SDS_OT_apply_texture_tool,
     SDS_OT_retrofy_materials,
     SDS_OT_build_texture_nodegroups,

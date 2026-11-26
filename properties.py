@@ -15,7 +15,7 @@ from bpy.props import (
 )
 from bpy.types import PropertyGroup
 
-from . import presets, terrain, materials, sky_atmosphere, scene_composer
+from . import presets, terrain, materials, sky_atmosphere, scene_composer, render_filters
 
 
 def _on_preset_changed(self, context):
@@ -73,6 +73,16 @@ def _on_live_hero_param_changed(self, context):
     except Exception:
         pass
 
+
+
+def _on_live_render_filter_changed(self, context):
+    """Rebuilds the compositor as soon as the one-click render filter changes."""
+    if getattr(self, "is_applying_preset", False) or context is None:
+        return
+    try:
+        scene_composer.apply_render_profile(context, self)
+    except Exception:
+        pass
 
 
 def _on_era_pipeline_changed(self, context):
@@ -803,6 +813,30 @@ class SDS_SceneProperties(PropertyGroup):
         default=1.0,
         min=1.0,
         max=4.0,
+    )
+
+    # 06 — ONE-CLICK RENDER FILTERS (一键渲染滤镜)
+    render_filter: EnumProperty(
+        name="渲染滤镜 (Render Filter)",
+        description="选择要一键叠加到渲染输出上的年代后处理滤镜",
+        items=render_filters.FILTER_ITEMS,
+        default="AUTO_ERA",
+        update=_on_live_render_filter_changed,
+    )
+    render_filter_enabled: BoolProperty(
+        name="启用渲染滤镜 (Enable Render Filter)",
+        description="关闭时保持原始渲染结果；开启后一键把所选滤镜接入合成管线",
+        default=False,
+        update=_on_live_render_filter_changed,
+    )
+    render_filter_strength: FloatProperty(
+        name="滤镜强度 (Filter Strength)",
+        description="统一缩放滤镜所有效果的强度（100% 为标准年代强度）",
+        default=100.0,
+        min=0.0,
+        max=200.0,
+        subtype="PERCENTAGE",
+        update=_on_live_render_filter_changed,
     )
 
 

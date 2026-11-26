@@ -17,7 +17,7 @@ try:
 except ImportError:
     bpy = None
 
-from . import terrain, materials, sky_atmosphere, dreamspace, dreamspace
+from . import terrain, materials, sky_atmosphere, dreamspace, dreamspace, render_filters
 
 
 COLLECTION_NAME = "Silicon Dreams Studio"
@@ -887,9 +887,11 @@ def apply_render_profile(context: Any, props: Any) -> None:
 
     era = getattr(props, "era_pipeline", "BRYCE_1997")
     bloom_val = float(getattr(props, "ps2_bloom_intensity", 0.0))
+    base_enabled = bool(getattr(props, "enable_retro_compositor", True))
+    filter_on = render_filters.is_filter_active(props)
     # For PS1 (where 15-bit color quantization is handled directly in shaders and bloom is 0),
     # disable the post-processing Compositor so multi-frame animation rendering is 100% crash-free!
-    use_comp = bool(getattr(props, "enable_retro_compositor", True)) and (era != "PS1_1998_LSD" or bloom_val > 2.0)
+    use_comp = filter_on or (base_enabled and (era != "PS1_1998_LSD" or bloom_val > 2.0))
     if not use_comp:
         try:
             if hasattr(scene.render, "use_compositing"):
@@ -929,82 +931,36 @@ def apply_render_profile(context: Any, props: Any) -> None:
         sat_boost = float(getattr(props, "saturation_boost", 1.35))
         curr_out = n_rl.outputs["Image"]
 
-        try:
-            n_hsv = nodes.new("CompositorNodeHueSat")
-            n_hsv.location = (-240, 0)
-            materials.set_socket(n_hsv, ("Saturation",), sat_boost)
-            materials.set_socket(n_hsv, ("Value",), 1.05)
-            links.new(curr_out, n_hsv.inputs["Image"])
-            curr_out = n_hsv.outputs["Image"]
-
-            n_bc = nodes.new("CompositorNodeBrightContrast")
-            n_bc.location = (-40, 0)
-            materials.set_socket(n_bc, ("Contrast",), 16.0)
-            links.new(curr_out, n_bc.inputs["Image"])
-            curr_out = n_bc.outputs["Image"]
+        # ------------------------------------------------------------------
+        # 04 — 1997 饱和度 / 对比度增强管线 + PS2 GS 帧缓冲辉光 + 色深量化
+        # ------------------------------------------------------------------
+        if base_enabled:
+            curr_out = render_filters.add_hue_sat(nt, curr_out, sat_boost, 1.05)
+            curr_out = render_filters.add_bright_contrast(nt, curr_out, 16.0)
 
             # PS2 Graphics Synthesizer Framebuffer Bloom / Glow (`c.txt` Section 2.4)
             bloom_pct = float(getattr(props, "ps2_bloom_intensity", 0.0)) / 100.0
             if getattr(props, "era_pipeline", "BRYCE_1997") == "PS2_2000_EE" and bloom_pct < 0.05:
                 bloom_pct = 0.65
             if bloom_pct > 0.02:
-                try:
-                    n_glare = nodes.new("CompositorNodeGlare")
-                    n_glare.location = (80, 120)
-                    if hasattr(n_glare, "glare_type"):
-                        n_glare.glare_type = "FOG_GLOW"
-                    if hasattr(n_glare, "mix"):
-                        n_glare.mix = bloom_pct * 0.45
-                    materials.set_socket(n_glare, ("Threshold",), max(0.35, 0.85 - bloom_pct * 0.4))
-                    links.new(curr_out, n_glare.inputs["Image"])
-                    curr_out = n_glare.outputs["Image"]
-                except Exception:
-                    pass
-        except Exception:
-            pass
+                curr_out = render_filters.add_glare(
+                    nt,
+                    curr_out,
+                    bloom_pct * 0.45,
+                    threshold=max(0.35, 0.85 - bloom_pct * 0.4),
+                    size=0.5,
+                )
 
-        steps = max(8, int(getattr(props, "color_quantization_steps", 255)))
-        if steps < 250:
-            try:
-                try:
-                    n_sep = nodes.new("CompositorNodeSeparateColor")
-                    n_comb = nodes.new("CompositorNodeCombineColor")
-                    ch_names = ("Red", "Green", "Blue")
-                    alpha_name = "Alpha"
-                except Exception:
-                    n_sep = nodes.new("CompositorNodeSepRGBA")
-                    n_comb = nodes.new("CompositorNodeCombRGBA")
-                    ch_names = ("R", "G", "B")
-                    alpha_name = "A"
-                n_sep.location = (160, 0)
-                n_comb.location = (440, 0)
+            steps = max(8, int(getattr(props, "color_quantization_steps", 255)))
+            if steps < 250:
+                curr_out = render_filters.add_quantize(nt, curr_out, steps)
 
-                links.new(curr_out, n_sep.inputs["Image"])
-                for idx, ch in enumerate(ch_names):
-                    m_mul = nodes.new("CompositorNodeMath")
-                    m_mul.operation = "MULTIPLY"
-                    m_mul.inputs[1].default_value = float(steps)
-                    m_mul.location = (260, 140 - idx * 140)
-
-                    m_rnd = nodes.new("CompositorNodeMath")
-                    m_rnd.operation = "ROUND"
-                    m_rnd.location = (320, 140 - idx * 140)
-
-                    m_div = nodes.new("CompositorNodeMath")
-                    m_div.operation = "DIVIDE"
-                    m_div.inputs[1].default_value = float(steps)
-                    m_div.location = (380, 140 - idx * 140)
-
-                    links.new(n_sep.outputs[ch], m_mul.inputs[0])
-                    links.new(m_mul.outputs["Value"], m_rnd.inputs[0])
-                    links.new(m_rnd.outputs["Value"], m_div.inputs[0])
-                    links.new(m_div.outputs["Value"], n_comb.inputs[ch])
-
-                links.new(n_sep.outputs[alpha_name], n_comb.inputs[alpha_name])
-                links.new(n_comb.outputs["Image"], out_socket)
-                return
-            except Exception:
-                pass
+        # ------------------------------------------------------------------
+        # 06 — ONE-CLICK RENDER FILTERS (一键渲染滤镜)
+        # Appended after the base grade so the filter always sees the graded
+        # frame; enabling a filter force-enables the compositor too.
+        # ------------------------------------------------------------------
+        curr_out = render_filters.append_render_filter(nt, curr_out, props)
 
         links.new(curr_out, out_socket)
     except Exception:

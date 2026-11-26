@@ -1,0 +1,11 @@
+# Blender / Python build artifacts
+__pycache__/
+*.pyc
+*.pyo
+
+# Packaged extension output
+*.zip
+
+# Local Blender session files
+*.blend1
+*.blend2
