@@ -150,15 +150,15 @@ def row_alternation(rows):
 EXPECT = {
     # "sar" is the real pixel aspect ratio: 320x200 mode 13h and the PS2's
     # 512x448 field buffer were displayed as 4:3 with non-square pixels.
-    "CRT_1997": {"levels": [256, 256, 256], "fb": (320, 200), "samples": 1, "sar": 0.8331, "scanlines": True},
-    "PS1_15BIT": {"levels": [32, 32, 32], "fb": (320, 240), "samples": 1, "sar": 1.0, "sampler": "Closest", "dither": True},
-    "N64_AA": {"levels": [32, 32, 32], "fb": (320, 240), "samples": 4, "sar": 1.0, "dither": True},
-    "DC_VGA": {"levels": [32, 64, 32], "fb": (640, 480), "samples": 1, "sar": 1.0, "sampler": "Linear", "dither": True},
-    "PS2_GS": {"levels": [32, 32, 32], "fb": (512, 448), "samples": 1, "sar": 1.1667, "dither": True},
-    "VHS_1999": {"levels": [256, 256, 256], "fb": (320, 240), "samples": 1, "sar": 1.0, "scanlines": True},
-    "BRYCE_FILM": {"levels": [256, 256, 256], "fb": (640, 480), "sar": 1.0},
-    "LSD_ACID": {"levels": [16, 16, 16], "fb": (320, 240), "samples": 1, "sar": 1.0, "dither": True},
-    "POV_MONO": {"levels": [2, 2, 2], "fb": (640, 480), "samples": 1, "sar": 1.0, "dither": True},
+    "CRT_1997": {"levels": [256, 256, 256], "fb": (320, 200), "trace": 128, "pixel_filter": 0.01, "sar": 0.8331, "scanlines": True},
+    "PS1_15BIT": {"levels": [32, 32, 32], "fb": (320, 240), "trace": 128, "pixel_filter": 0.01, "sar": 1.0, "sampler": "Closest", "dither": True},
+    "N64_AA": {"levels": [32, 32, 32], "fb": (320, 240), "trace": 64, "pixel_filter": 1.0, "sar": 1.0, "dither": True},
+    "DC_VGA": {"levels": [32, 64, 32], "fb": (640, 480), "trace": 128, "pixel_filter": 0.01, "sar": 1.0, "sampler": "Linear", "dither": True},
+    "PS2_GS": {"levels": [32, 32, 32], "fb": (512, 448), "trace": 128, "pixel_filter": 0.01, "sar": 1.1667, "dither": True},
+    "VHS_1999": {"levels": [256, 256, 256], "fb": (320, 240), "trace": 128, "pixel_filter": 0.01, "sar": 1.0, "scanlines": True},
+    "BRYCE_FILM": {"levels": [256, 256, 256], "trace": 96, "pixel_filter": 1.5, "fb": (640, 480), "sar": 1.0},
+    "LSD_ACID": {"levels": [16, 16, 16], "fb": (320, 240), "trace": 128, "pixel_filter": 0.01, "sar": 1.0, "dither": True},
+    "POV_MONO": {"levels": [2, 2, 2], "fb": (640, 480), "trace": 64, "pixel_filter": 1.5, "sar": 1.0, "dither": True},
 }
 
 try:
@@ -207,8 +207,12 @@ try:
             failures.append(f"{filter_id}: framebuffer {info['resolution']} != {expect['fb']}")
         if "sar" in expect and abs(info["sar"] - expect["sar"]) > 0.002:
             failures.append(f"{filter_id}: pixel aspect {info['sar']} != {expect['sar']}")
-        if "samples" in expect and info["samples"] != expect["samples"]:
-            failures.append(f"{filter_id}: samples {info['samples']} != {expect['samples']}")
+        if "trace" in expect and info["samples"] != expect["trace"]:
+            failures.append(f"{filter_id}: trace samples {info['samples']} != {expect['trace']}")
+        if "pixel_filter" in expect and abs(info["pixel_filter"] - expect["pixel_filter"]) > 0.002:
+            failures.append(
+                f"{filter_id}: pixel filter {info['pixel_filter']} != {expect['pixel_filter']}"
+            )
         if expect.get("sampler") and info["sampler"] != [expect["sampler"]]:
             failures.append(f"{filter_id}: sampler {info['sampler']} != {expect['sampler']}")
         for c, want in enumerate(expect["levels"]):

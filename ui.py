@@ -32,7 +32,7 @@ class SDS_PT_main_panel(SDS_SidebarPanelBase, Panel):
 
         header_box = layout.box()
         col = header_box.column(align=True)
-        col.label(text="Late-90s Graphics Lab · v4.2", icon="WORLD")
+        col.label(text="Late-90s Graphics Lab · v4.2.1", icon="WORLD")
         preset_meta = presets.WORLD_PRESETS.get(props.world_preset, presets.WORLD_PRESETS["CLASSIC_BRYCE"])
         col.label(text=f"当前预设：{preset_meta['name']}", icon="SOLO_ON")
         col.label(text=f"特征：{preset_meta['subtitle']}")

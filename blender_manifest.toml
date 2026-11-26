@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "late_90s_graphics_lab"
-version = "4.2.0"
+version = "4.2.1"
 name = "Late-90s Graphics Lab"
 tagline = "Bryce 3D, 1997 Raytracer, PS1/LSD Dreamspace, PS2 Graphics Lab & One-Click Era Render Filters"
 maintainer = "Silicon Dreams Studio"

@@ -140,10 +140,11 @@ ERA_PIPELINES: Dict[str, Dict[str, Any]] = {
         "dither": "NONE",
         "sampler": "TRILINEAR",
         "samples": 48,
+        "trace_samples": 96,
         "pixel_filter": 1.5,
         "video": "FILM",
         "sar": 1.0,
-        "i18n": "640×480 · 8-bit · 三线性 · 48 spp · 35mm 胶片",
+        "i18n": "640×480 · 8-bit RGB · 胶片颗粒/光晕 · 96 采样/像素 · 35mm 胶片",
     },
     "PC_1997_REALTIME": {
         "label": "1997 PC · 320×200 VGA → 荫罩 CRT",
@@ -152,11 +153,12 @@ ERA_PIPELINES: Dict[str, Dict[str, Any]] = {
         "dither": "NONE",
         "sampler": "BILINEAR",
         "samples": 1,
-        "pixel_filter": 1.0,
+        "trace_samples": 128,
+        "pixel_filter": 0.01,
         "video": "CRT_VGA",
         # Mode 13h pixels were 0.8331 wide: 320x200 is a 4:3 picture.
         "sar": 0.8331,
-        "i18n": "320×200 · 8-bit VGA · 双线性 · 1 spp · 荫罩 CRT",
+        "i18n": "320×200 · 8-bit VGA · 双线性 · 1 采样/像素(无 AA) · 阴影罩 CRT",
     },
     "PS1_1998_LSD": {
         "label": "PS1 1998 · 320×240 15-bit 帧缓冲 → NTSC 复合视频",
@@ -165,10 +167,11 @@ ERA_PIPELINES: Dict[str, Dict[str, Any]] = {
         "dither": "BAYER4",
         "sampler": "NEAREST",
         "samples": 1,
-        "pixel_filter": 1.0,
+        "trace_samples": 128,
+        "pixel_filter": 0.01,
         "video": "NTSC",
         "sar": 1.0,
-        "i18n": "320×240 · RGB555 · Bayer4 抖动 · 最近邻 · 1 spp 无 AA · NTSC 复合",
+        "i18n": "320×240 · RGB555 · Bayer4 抖动 · 最近邻 · 1 采样/像素(无 AA) · NTSC 复合",
     },
     "DC_1999_POWERVR2": {
         "label": "Dreamcast 1999 · 640×480 RGB565 PowerVR2 → VGA",
@@ -178,10 +181,11 @@ ERA_PIPELINES: Dict[str, Dict[str, Any]] = {
         "dither": "BAYER4",
         "sampler": "TRILINEAR",
         "samples": 1,
-        "pixel_filter": 1.0,
+        "trace_samples": 128,
+        "pixel_filter": 0.01,
         "video": "VGA",
         "sar": 1.0,
-        "i18n": "640×480 · RGB565 · Bayer4 抖动 · 三线性 mip · 1 spp · VGA 直出",
+        "i18n": "640×480 · RGB565 · Bayer4 抖动 · 三线性 mip · 1 采样/像素(无 AA) · VGA 直出",
     },
     "PS2_2000_EE": {
         "label": "PS2 2000 · 512×448 GS 16-bit 输出 → NTSC 复合视频",
@@ -190,11 +194,12 @@ ERA_PIPELINES: Dict[str, Dict[str, Any]] = {
         "dither": "BAYER4",
         "sampler": "BILINEAR",
         "samples": 1,
-        "pixel_filter": 1.0,
+        "trace_samples": 128,
+        "pixel_filter": 0.01,
         "video": "NTSC",
         # 512x448 field buffer is displayed at 4:3: non-square (wide) pixels.
         "sar": 1.1667,
-        "i18n": "512×448 隔行 · GS 16-bit 抖动 · 双线性 · 1 spp 无 AA · NTSC 复合",
+        "i18n": "512×448 场缓冲 · GS 16-bit 抖动 · 双线性 · 1 采样/像素(无 AA) · NTSC 复合",
     },
 }
 
@@ -216,11 +221,12 @@ FILTER_PIPELINES: Dict[str, Dict[str, Any]] = {
         # N64 "AA mode" = 2x2 coverage supersampling (4 subpixel samples),
         # then the VI chip's 3-tap vertical deflicker runs on the output.
         "samples": 4,
+        "trace_samples": 64,
         "pixel_filter": 1.0,
         "sar": 1.0,
         "video": "NTSC_VI",
         "scanlines": 0.10,
-        "i18n": "320×240 · RGBA5551 · Bayer4 抖动 · 双线性(3 点采样) · 4 spp (2×2) AA · VI 去闪烁 · NTSC",
+        "i18n": "320×240 · RGBA5551 · Bayer4 抖动 · 双线性(3 点采样) · 4 采样/像素 (2×2) AA · VI 去闪烁 · NTSC",
     },
     "DC_VGA": {"era": "DC_1999_POWERVR2", "pre": "DC", "video": "VGA"},
     "PS2_GS": {"era": "PS2_2000_EE", "video": "NTSC", "bloom": 0.34, "scanlines": 0.10},
@@ -231,20 +237,24 @@ FILTER_PIPELINES: Dict[str, Dict[str, Any]] = {
         "dither": "NONE",
         "sampler": "BILINEAR",
         "samples": 1,
-        "pixel_filter": 1.0,
+        "trace_samples": 128,
+        "pixel_filter": 0.01,
         "sar": 1.0,
         "pre": "VHS",
         "video": "VHS",
-        "i18n": "320×240 · 8-bit · 0.4MHz 色度 / 3MHz 亮度 · 4:1:1 · 磁头切换 · 时基抖动",
+        "i18n": "320×240 · 8-bit · 0.4MHz 色度 / 3MHz 亮度 · 4:1:1 · 磁头切换 · 时间抖动",
     },
     "BRYCE_FILM": {"era": "BRYCE_1997", "video": "FILM"},
     "LSD_ACID": {
         "era": "PS1_1998_LSD",
         "bits": 4,
         "dither": "BAYER4",
+        "samples": 1,
+        "trace_samples": 128,
         "video": "NTSC",
+        "pixel_filter": 0.01,
         "clut_cycle": 0.035,
-        "i18n": "320×240 · 4bpp CLUT 索引色 · Bayer4 抖动 · 调色板循环 · NTSC 复合",
+        "i18n": "320×240 · 4bpp CLUT 调色板 · Bayer4 抖动 · 调色板循环 · NTSC 复合",
     },
     "POV_MONO": {
         "era": "PC_1997_REALTIME",
@@ -253,11 +263,12 @@ FILTER_PIPELINES: Dict[str, Dict[str, Any]] = {
         "dither": "BAYER4",
         "sampler": "BILINEAR",
         "samples": 1,
+        "trace_samples": 64,
         "pixel_filter": 1.5,
         "sar": 1.0,
         "pre": "PRINT",
         "video": "PRINT",
-        "i18n": "640×480 · 1-bit 有序网点半调 · 印刷输出",
+        "i18n": "640×480 · 1-bit 有序抖动半调 · 印刷网点",
     },
 }
 
@@ -1315,7 +1326,11 @@ def apply_render_state(context: Any, props: Any) -> None:
     except Exception:
         pass
 
-    samples = int(spec.get("samples", 1) or 1)
+    # ``samples`` is the hardware's *spatial* sample count (AA on/off). Cycles
+    # must converge to the value a rasteriser computed analytically at that one
+    # point, otherwise a 1 spp frame is full of Monte-Carlo speckle the
+    # hardware never produced.
+    samples = int(spec.get("trace_samples", spec.get("samples", 1)) or 1)
     engine = str(getattr(render, "engine", ""))
     if "CYCLES" in engine:
         try:
@@ -1325,9 +1340,14 @@ def apply_render_state(context: Any, props: Any) -> None:
         except Exception:
             pass
     else:
+        # EEVEE's TAA samples ARE spatial (AA) samples and are noise free, so
+        # it must keep the hardware count: 1 = the era's single sample per
+        # pixel, 4 = the N64's 2x2 coverage. There is no Monte-Carlo speckle to
+        # converge away here.
+        spatial = int(spec.get("samples", 1) or 1)
         for attr in ("taa_render_samples", "taa_samples"):
             try:
-                setattr(scene.eevee, attr, samples)
+                setattr(scene.eevee, attr, spatial)
             except Exception:
                 continue
 
