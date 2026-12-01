@@ -651,7 +651,7 @@ def media_summary(props: Any) -> str:
 def output_summary(props: Any) -> str:
     """The raster / mode line shown under the buttons."""
     mode = str(getattr(props, "media_output_mode", "VIDEO") or "VIDEO")
-    mode_label = dict(OUTPUT_MODES).get(mode, mode)
+    mode_label = next((item[1] for item in OUTPUT_MODES if item[0] == mode), mode)
     spec = media_spec(props)
     if spec is None:
         return f"{mode_label} · 直通（无滤镜）"
