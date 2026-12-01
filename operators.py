@@ -3,13 +3,14 @@
 Operators for Silicon Dreams Studio v1.2 (1997 Render Pipeline Edition).
 """
 
+import os
 import random
 import bpy
 from bpy.props import BoolProperty, FloatProperty, StringProperty
 from bpy.types import Operator
 from bpy_extras.io_utils import ExportHelper, ImportHelper
 
-from . import presets, terrain, materials, scene_composer, render_filters
+from . import presets, terrain, materials, scene_composer, render_filters, media_pipeline
 
 
 class SDS_OT_generate_scene(Operator):
@@ -466,7 +467,109 @@ class SDS_OT_render_filter_preview(Operator):
         return {"FINISHED"}
 
 
+class SDS_OT_pick_media_input(Operator):
+    bl_idname = "sds.pick_media_input"
+    bl_label = "选择媒体文件 · Pick Media"
+    bl_description = "选择要风格化的视频或图像文件"
+    bl_property = "filepath"
+
+    filepath: StringProperty(subtype="FILE_PATH")
+    filter_glob: StringProperty(
+        default="*.mp4;*.mov;*.mkv;*.avi;*.webm;*.m4v;*.png;*.jpg;*.jpeg;*.bmp;*.tif;*.tiff;*.webp;*.exr",
+        options={"HIDDEN"},
+    )
+
+    def invoke(self, context, event):
+        props = context.scene.sds_props
+        start = str(getattr(props, "media_input", "") or "")
+        if start:
+            self.filepath = start
+        context.window_manager.fileselect_add(self)
+        return {"RUNNING_MODAL"}
+
+    def execute(self, context):
+        props = context.scene.sds_props
+        props.media_input = self.filepath
+        if not str(getattr(props, "media_output", "") or ""):
+            props.media_output = os.path.dirname(self.filepath)
+        self.report({"INFO"}, f"媒体输入 -> {self.filepath}")
+        return {"FINISHED"}
+
+
+class SDS_OT_pick_media_output(Operator):
+    bl_idname = "sds.pick_media_output"
+    bl_label = "选择输出目录 · Pick Output"
+    bl_description = "选择风格化结果的输出文件夹"
+
+    directory: StringProperty(subtype="DIR_PATH")
+    filter_folder: BoolProperty(default=True, options={"HIDDEN"})
+
+    def invoke(self, context, event):
+        props = context.scene.sds_props
+        start = str(getattr(props, "media_output", "") or "")
+        if start:
+            self.directory = start
+        context.window_manager.fileselect_add(self)
+        return {"RUNNING_MODAL"}
+
+    def execute(self, context):
+        context.scene.sds_props.media_output = self.directory
+        self.report({"INFO"}, f"输出目录 -> {self.directory}")
+        return {"FINISHED"}
+
+
+class SDS_OT_stylize_media(Operator):
+    bl_idname = "sds.stylize_media"
+    bl_label = "导入并风格化导出 · Stylize Media"
+    bl_description = "把视频/图像送进所选年代渲染管线，并按所选格式导出"
+    bl_options = {"REGISTER"}
+
+    def execute(self, context):
+        props = context.scene.sds_props
+        result = media_pipeline.stylize(context, props)
+        if not result.get("ok"):
+            self.report({"ERROR"}, result.get("message") or "风格化失败")
+            return {"CANCELLED"}
+        count = len(result.get("outputs") or [])
+        self.report(
+            {"INFO"},
+            f"媒体风格化完成 -> {count} 个输出 ｜ {result.get('message', '')}",
+        )
+        return {"FINISHED"}
+
+
+class SDS_OT_media_preview(Operator):
+    bl_idname = "sds.media_preview"
+    bl_label = "预览首帧 · Preview Frame"
+    bl_description = "只处理第 1 帧并输出一张 PNG，用来快速确认年代机制的效果"
+
+    def execute(self, context):
+        props = context.scene.sds_props
+        result = media_pipeline.preview(context, props)
+        if not result.get("ok"):
+            self.report({"ERROR"}, result.get("message") or "预览失败")
+            return {"CANCELLED"}
+        path = (result.get("outputs") or [""])[0]
+        image = None
+        try:
+            image = bpy.data.images.load(path, check_existing=True)
+        except Exception:
+            image = None
+        area = getattr(context, "area", None)
+        if image is not None and area is not None and getattr(area, "type", "") == "IMAGE_EDITOR":
+            try:
+                area.spaces.active.image = image
+            except Exception:
+                pass
+        self.report({"INFO"}, f"首帧预览 -> {path} ｜ {result.get('message', '')}")
+        return {"FINISHED"}
+
+
 CLASSES = (
+    SDS_OT_pick_media_input,
+    SDS_OT_pick_media_output,
+    SDS_OT_stylize_media,
+    SDS_OT_media_preview,
     SDS_OT_apply_render_filter,
     SDS_OT_set_render_filter,
     SDS_OT_cycle_render_filter,

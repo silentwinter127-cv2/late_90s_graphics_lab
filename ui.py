@@ -13,7 +13,7 @@ each containing its own dedicated Presets and Category-Specific Controls:
 import bpy
 from bpy.types import Panel
 
-from . import presets, render_filters
+from . import presets, render_filters, media_pipeline
 
 
 class SDS_SidebarPanelBase:
@@ -32,7 +32,7 @@ class SDS_PT_main_panel(SDS_SidebarPanelBase, Panel):
 
         header_box = layout.box()
         col = header_box.column(align=True)
-        col.label(text="Late-90s Graphics Lab · v4.2.1", icon="WORLD")
+        col.label(text="Late-90s Graphics Lab · v4.3", icon="WORLD")
         preset_meta = presets.WORLD_PRESETS.get(props.world_preset, presets.WORLD_PRESETS["CLASSIC_BRYCE"])
         col.label(text=f"当前预设：{preset_meta['name']}", icon="SOLO_ON")
         col.label(text=f"特征：{preset_meta['subtitle']}")
@@ -126,6 +126,63 @@ class SDS_PT_render_filter_panel(SDS_SidebarPanelBase, Panel):
         tip_col.scale_y = 0.8
         tip_col.label(text="提示：滤镜走合成管线，视口需为 Rendered 着色，", icon="INFO")
         tip_col.label(text="F12 静帧与动画渲染均会自动生效。")
+
+
+class SDS_PT_media_stylizer_panel(SDS_SidebarPanelBase, Panel):
+    bl_idname = "SDS_PT_media_stylizer_panel"
+    bl_parent_id = "SDS_PT_main_panel"
+    bl_label = "【媒体风格化】视频 / 图像 → 年代管线"
+
+    def draw(self, context):
+        layout = self.layout
+        props = context.scene.sds_props
+
+        src_box = layout.box()
+        col = src_box.column(align=True)
+        col.label(text="源媒体 (Source):", icon="FILE_MOVIE")
+        col.label(text=f"  {media_pipeline.media_summary(props)}")
+        row = col.row(align=True)
+        row.prop(props, "media_input", text="")
+        row.operator("sds.pick_media_input", text="", icon="FILEBROWSER")
+
+        out_row = col.row(align=True)
+        out_row.prop(props, "media_output", text="")
+        out_row.operator("sds.pick_media_output", text="", icon="FILE_FOLDER")
+
+        pipe_box = layout.box()
+        pcol = pipe_box.column(align=True)
+        pcol.label(text="年代管线 (Era Pipeline):", icon="NODE_COMPOSITING")
+        pcol.prop(props, "media_filter", text="管线")
+        concrete = render_filters.resolve_filter_id(props.media_filter, props.era_pipeline)
+        desc = render_filters.FILTER_DESCRIPTIONS.get(concrete, "")
+        if desc:
+            info = pcol.column(align=True)
+            info.scale_y = 0.85
+            info.label(text=f"机制：{desc}")
+        pcol.prop(props, "media_strength", text="强度", slider=True)
+        pcol.prop(props, "media_resolution_mode", text="")
+
+        fmt_box = layout.box()
+        fcol = fmt_box.column(align=True)
+        fcol.label(text="导出 (Export):", icon="OUTPUT")
+        fcol.prop(props, "media_output_mode", text="")
+        fcol.prop(props, "media_max_frames", text="最大帧数")
+        status = fcol.column(align=True)
+        status.scale_y = 0.85
+        status.label(text=media_pipeline.output_summary(props))
+        status.label(text=media_pipeline.ffmpeg_status())
+
+        run = layout.box()
+        run.scale_y = 1.45
+        run.operator("sds.stylize_media", text="开始风格化导出 (Stylize)", icon="RENDER_ANIMATION")
+
+        preview_row = layout.row(align=True)
+        preview_row.operator("sds.media_preview", text="预览首帧", icon="IMAGE_DATA")
+
+        tip = layout.column(align=True)
+        tip.scale_y = 0.8
+        tip.label(text="提示：媒体走同一套硬件链路（数字阶段→定点帧缓冲→模拟输出），", icon="INFO")
+        tip.label(text="视频按源帧率逐帧处理；找不到 ffmpeg 时保留无损 PNG 序列。")
 
 
 # ===========================================================================
@@ -477,6 +534,7 @@ class SDS_PT_render_recipe_panel(SDS_SidebarPanelBase, Panel):
 CLASSES = (
     SDS_PT_main_panel,
     SDS_PT_render_filter_panel,
+    SDS_PT_media_stylizer_panel,
     SDS_PT_cat1_bryce_panel,
     SDS_PT_cat2_ps1_lsd_panel,
     SDS_PT_cat3_dreamcast_panel,

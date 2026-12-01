@@ -12,10 +12,11 @@ from bpy.props import (
     FloatProperty,
     FloatVectorProperty,
     IntProperty,
+    StringProperty,
 )
 from bpy.types import PropertyGroup
 
-from . import presets, terrain, materials, sky_atmosphere, scene_composer, render_filters
+from . import presets, terrain, materials, sky_atmosphere, scene_composer, render_filters, media_pipeline
 
 
 def _on_preset_changed(self, context):
@@ -848,7 +849,57 @@ class SDS_SceneProperties(PropertyGroup):
         update=_on_live_render_filter_changed,
     )
 
-
+    # =========================================================================
+    # 05b — MEDIA STYLISER (直接导入视频/图像 -> 年代管线 -> 导出)
+    # =========================================================================
+    media_input: StringProperty(
+        name="输入媒体 (Media)",
+        description="要送进年代渲染管线的视频或图像（.mp4 / .mov / .png / .jpg …）",
+        subtype="FILE_PATH",
+        default="",
+    )
+    media_output: StringProperty(
+        name="输出目录 (Output)",
+        description="风格化结果的输出文件夹；留空则写回输入文件所在目录",
+        subtype="DIR_PATH",
+        default="",
+    )
+    media_filter: EnumProperty(
+        name="目标年代管线 (Pipeline)",
+        description="用哪一条年代硬件链来处理这段媒体",
+        items=render_filters.FILTER_ITEMS,
+        default="PS1_15BIT",
+    )
+    media_strength: FloatProperty(
+        name="强度 (Strength)",
+        description="0% 输出原始画面，200% 强化该年代特征",
+        default=100.0,
+        min=0.0,
+        max=200.0,
+        subtype="PERCENTAGE",
+    )
+    media_resolution_mode: EnumProperty(
+        name="分辨率 (Resolution)",
+        description=(
+            "硬件光栅：严格 320×240 / 512×448 等原生分辨率，比例不符时留黑边；"
+            "保持源宽高比：沿用硬件扫描线数，宽度跟随源比例"
+        ),
+        items=media_pipeline.RESOLUTION_MODES,
+        default="AUTO_ASPECT",
+    )
+    media_output_mode: EnumProperty(
+        name="导出格式 (Output)",
+        description="视频 / 图像序列 / 单帧预览",
+        items=media_pipeline.OUTPUT_MODES,
+        default="VIDEO",
+    )
+    media_max_frames: IntProperty(
+        name="最大帧数 (Max Frames)",
+        description="0 = 处理整段视频；大于 0 时只处理前 N 帧",
+        default=0,
+        min=0,
+        soft_max=1200,
+    )
 
     # =========================================================================
     # 05 — TEXTURE SYNTHESIS WORKBENCH (四大图形学纹理思路与工具台)

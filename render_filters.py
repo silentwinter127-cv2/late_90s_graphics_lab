@@ -545,8 +545,11 @@ def add_blur(nt: Any, img: Any, size_x: float, size_y: float) -> Any:
             pass
         set_menu(node, "Type", ("Gaussian", "GAUSS"))
     else:
-        # 4.2/3.6 store the kernel in integer RNA props, so a 0.5 px request
-        # silently becomes 0 px (no blur at all) unless we round it up.
+        # 4.2/3.6 store the kernel in integer RNA props that are *not* pixels:
+        # a measured sweep (200 px wide target) showed radius_px ~= size**2
+        # (size 2 -> 4 px, 4 -> 16 px, 13 -> 169 px capped by the frame).
+        # sqrt() maps a pixel radius onto those units so 4.x and 5.x share one
+        # number, and the props stay >= 1 so sub-pixel requests still blur.
         legacy_x = _legacy_blur_size(size_x)
         legacy_y = _legacy_blur_size(size_y)
         set_prop(node, "use_relative", False)
@@ -564,8 +567,8 @@ def add_blur(nt: Any, img: Any, size_x: float, size_y: float) -> Any:
 
 
 def _legacy_blur_size(size: float) -> int:
-    """Legacy Blur wants an int radius; keep sub-pixel requests visible."""
-    value = int(round(max(0.0, float(size))))
+    """Map a pixel radius onto the 4.x Blur kernel units (radius ~= units**2)."""
+    value = int(round(max(0.0, float(size)) ** 0.5))
     if value < 1 and size >= 0.25:
         value = 1
     return value
@@ -737,6 +740,20 @@ def add_exposure(nt: Any, img: Any, exposure: float) -> Any:
     if node is None:
         return img
     set_input(node, ("Exposure",), float(exposure))
+    if not _link(nt, img, find_input(node, ("Image",)) or node.inputs[0]):
+        return img
+    return node.outputs[0]
+
+
+def add_gamma(nt: Any, img: Any, gamma: float) -> Any:
+    """Power-law transfer; used to reach display space for the print screen."""
+    if abs(float(gamma) - 1.0) < 0.001:
+        return img
+    node = new_node(nt, "CompositorNodeGamma", "ShaderNodeGamma")
+    if node is None:
+        return img
+    if not set_input(node, ("Gamma",), float(gamma)):
+        set_prop(node, "gamma", float(gamma))
     if not _link(nt, img, find_input(node, ("Image",)) or node.inputs[0]):
         return img
     return node.outputs[0]
@@ -1024,9 +1041,15 @@ def _pre_vhs(nt: Any, img: Any, s: float, w: int, h: int) -> Any:
 
 
 def _pre_print(nt: Any, img: Any, s: float, w: int, h: int) -> Any:
-    """Mono print: desaturate and push contrast *before* the 1-bit screen."""
+    """Mono print: desaturate, then move to *display* space before the 1-bit screen.
+
+    A dot screen is a perceptual medium: a 35 % linear grey must become ~62 % of
+    dots, not 35 %, otherwise the print comes out almost solid black. The gamma
+    step converts scene-linear to sRGB-ish before the ordered dither decides.
+    """
     img = add_hue_sat(nt, img, 0.0, 1.0)
-    return add_bright_contrast(nt, img, 10.0 * s, 0.0)
+    img = add_gamma(nt, img, 1.0 / 2.2)
+    return add_bright_contrast(nt, img, 4.0 * s, 0.0)
 
 
 PRE_STAGES = {
@@ -1207,20 +1230,34 @@ def is_filter_active(props: Any) -> bool:
     return getattr(props, "render_filter", "NONE") != "NONE"
 
 
-def active_spec(props: Any) -> Optional[Dict[str, Any]]:
-    """Merged hardware spec of the active filter, or ``None`` when disabled."""
-    if not is_filter_active(props):
+def spec_for(filter_id: str, era_pipeline: str = "") -> Optional[Dict[str, Any]]:
+    """Merged hardware spec for an explicit filter id (``None`` for ``NONE``).
+
+    Shared by the 3D scene (``active_spec``) and by the media styliser, so an
+    imported video runs through exactly the same pipelines as a render.
+    """
+    era = str(era_pipeline or "")
+    concrete = resolve_filter_id(str(filter_id or "NONE"), era)
+    if concrete == "NONE":
         return None
-    era = str(getattr(props, "era_pipeline", "") or "")
-    filter_id = resolve_filter_id(str(getattr(props, "render_filter", "NONE")), era)
-    overrides = FILTER_PIPELINES.get(filter_id)
+    overrides = FILTER_PIPELINES.get(concrete)
     if overrides is None:
         base = ERA_PIPELINES.get(era) or ERA_PIPELINES["BRYCE_1997"]
         return dict(base)
     base = dict(ERA_PIPELINES.get(overrides.get("era", era)) or ERA_PIPELINES["BRYCE_1997"])
     base.update({k: v for k, v in overrides.items() if k != "era"})
-    base["filter_id"] = filter_id
+    base["filter_id"] = concrete
     return base
+
+
+def active_spec(props: Any) -> Optional[Dict[str, Any]]:
+    """Merged hardware spec of the active filter, or ``None`` when disabled."""
+    if not is_filter_active(props):
+        return None
+    return spec_for(
+        str(getattr(props, "render_filter", "NONE")),
+        str(getattr(props, "era_pipeline", "") or ""),
+    )
 
 
 def append_render_filter(nt: Any, image_socket: Any, props: Any) -> Any:

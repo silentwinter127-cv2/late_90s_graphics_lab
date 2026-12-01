@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """
-Silicon Dreams Studio — Late-90s Graphics Lab (v4.2.1)
+Silicon Dreams Studio — Late-90s Graphics Lab (v4.3.0)
 Unifies four late-20th-century 3D graphics traditions inside Blender (3.6 - 5.x+):
 - A. 1997 Bryce 3D / POV-Ray Offline CGI (Whitted Raytracing & Deep Texture Editor)
 - B. 1994-1998 PlayStation 1 Realtime Graphics (GTE Vertex Snapping, Affine UV, 15-bit RGB)
@@ -11,13 +11,14 @@ Unifies four late-20th-century 3D graphics traditions inside Blender (3.6 - 5.x+
 bl_info = {
     "name": "Late-90s Graphics Lab",
     "author": "Silicon Dreams Studio",
-    "version": (4, 2, 1),
+    "version": (4, 3, 0),
     "blender": (4, 0, 0),
     "location": "View3D > Sidebar (N) > Late-90s Lab",
     "description": (
         "Late-90s Graphics Lab: 1997 Bryce 3D, POV-Ray, PS1 GTE/GPU, "
         "LSD: Dream Emulator spatial graph generator, PS2 GS bloom simulator, "
-        "and one-click era render filters (CRT / 15-bit / VHS / GS bloom)"
+        "one-click era render filters (CRT / 15-bit / VHS / GS bloom) and a "
+        "media styliser that pushes imported video/images through the same pipelines"
     ),
     "doc_url": "",
     "category": "3D View",
@@ -32,6 +33,7 @@ from . import (
     terrain,
     materials,
     render_filters,
+    media_pipeline,
     texture_workbench,
     sky_atmosphere,
     dreamspace,
@@ -48,6 +50,7 @@ def _reload_modules():
         terrain,
         materials,
         render_filters,
+    media_pipeline,
     texture_workbench,
         sky_atmosphere,
         dreamspace,
